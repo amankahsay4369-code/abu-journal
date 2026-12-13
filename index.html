@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ABU JOURNAL</title>
@@ -3662,7 +3668,8 @@
       console.error(e);
       const m = e && e.message ? e.message : String(e);
       const needsLogin = /expired|popup|interaction|login|consent|access_denied|cancel|closed/i.test(m);
-      if(needsLogin && !opts.interactive){ showCloudBanner(); gSetState('paused', 'Tap to resume cloud sync.'); }
+      if(needsLogin && !opts.interactive){ showCloudBanner(); gSetState('paused', 'Tap to resume cloud sync.'); gArmResume(); }
+      else if(needsLogin){ gSetState('paused', 'Tap to resume cloud sync.'); setTimeout(gArmResume, 31000); }
       else { gSetState('error', 'Sync problem: ' + m); if(opts.manual) alert('Sync problem:\n' + m); }
     }finally{ gBusy = false; }
   }
@@ -3677,7 +3684,7 @@
     gCfg.dirty = true; gChangeSeq++; gSave();
     if(gState !== 'busy') gSetState('pending');
     // renew the Google token now, while the click that caused this save still counts as a user action
-    if(!(gToken && Date.now() < gTokenExp) && gCfg.auto){ gEnsureToken(false).catch(() => {}); }
+    if(!(gToken && Date.now() < gTokenExp) && gCfg.auto){ gEnsureToken(false).catch(() => { gArmResume(); }); }
     scheduleCloudPush();
   }
 
@@ -3699,6 +3706,26 @@
     document.body.appendChild(b);
   }
   function hideCloudBanner(){ const b = document.getElementById('cloud-banner'); if(b) b.remove(); }
+
+  /* auto-resume: the browser only allows a Google token refresh during a tap/click, so we wait for the very next one */
+  let gArmed = false, gLastTry = 0;
+  function gTokenOk(){ return !!(gToken && Date.now() < gTokenExp); }
+  function gArmResume(){
+    if(gArmed || !gCfg.signedIn || !gCfg.auto) return;
+    gArmed = true;
+    const h = () => {
+      document.removeEventListener('pointerdown', h, true);
+      document.removeEventListener('keydown', h, true);
+      gArmed = false;
+      if(!gCfg.signedIn || !gCfg.auto || gTokenOk() || gBusy) return;
+      if(Date.now() - gLastTry < 30000){ return; }
+      gLastTry = Date.now();
+      hideCloudBanner();
+      gSync({ manual:false, interactive:true });
+    };
+    document.addEventListener('pointerdown', h, true);
+    document.addEventListener('keydown', h, true);
+  }
 
   function gRenderModal(){
     const el = id => document.getElementById(id);
@@ -3740,12 +3767,14 @@
         }
       }, 250);
     }
+    if(gCfg.signedIn) gArmResume();
     setInterval(() => { if(gCfg.signedIn && gCfg.auto && !document.hidden && gToken && Date.now() < gTokenExp) gSync({}); }, 60000);
     document.addEventListener('visibilitychange', () => {
-      if(!document.hidden && gCfg.signedIn && gCfg.auto && gToken && Date.now() < gTokenExp) gSync({});
+      if(!document.hidden && gCfg.signedIn && gCfg.auto){ if(gTokenOk()) gSync({}); else gArmResume(); }
     });
   }
 
+  if('serviceWorker' in navigator && location.protocol==='https:'){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
   // Init
   loadTrades();
   loadNotes();
