@@ -3768,13 +3768,14 @@
       }, 250);
     }
     if(gCfg.signedIn) gArmResume();
+    window.addEventListener('online', () => { if(gCfg.signedIn && gCfg.auto){ if(gReady() && gTokenOk()) gSync({}); else gArmResume(); } });
     setInterval(() => { if(gCfg.signedIn && gCfg.auto && !document.hidden && gToken && Date.now() < gTokenExp) gSync({}); }, 60000);
     document.addEventListener('visibilitychange', () => {
       if(!document.hidden && gCfg.signedIn && gCfg.auto){ if(gTokenOk()) gSync({}); else gArmResume(); }
     });
   }
 
-  if('serviceWorker' in navigator && location.protocol==='https:'){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
+  if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
   // Init
   loadTrades();
   loadNotes();
