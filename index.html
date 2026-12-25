@@ -1380,6 +1380,7 @@
 
   const DEFAULT_PAIRS = ['NAS100','US500','US30','XAU/USD','EUR/USD','GBP/USD','USD/JPY','BTC/USD'];
   const DEFAULT_STRATEGIES = [
+    'USTECm M1 SMT + CRT',
     '9:00 AM NY CRT + MSS + IFVG',
     'TTrades Fractal Model',
     'SMT Divergence Reversal',
@@ -2884,6 +2885,17 @@
   let currentChecklist = []; // [{text, checked}]
 
   const DEFAULT_STRATEGY_RULES = {
+    'USTECm M1 SMT + CRT': [
+      'Day is Monday, Tuesday or Thursday; US market open',
+      'CRT High/Low marked (NY): Mon 08:00-08:59 | Tue/Thu 09:00-09:29',
+      'Sweep: below CRT Low = Buy, above CRT High = Sell',
+      'SMT: Mon US500m holds | Tue/Thu US500m or US30m holds (still valid at entry close)',
+      'M1 closes back inside CRT range (Buy bullish / Sell bearish); last candle opens 09:59 NY',
+      'SL at sweep extreme, 5-60 pts (else skip candle, wait for next valid one until 09:59)',
+      'TP 1:3, risk 0.5%',
+      'Exit 16:00 NY if neither hit; no break-even move, no early TP',
+      'Max 1 trade per day for this market; journal SL pts, spread/slippage, exit (TP/SL/EOD), R'
+    ],
     '9:00 AM NY CRT + MSS + IFVG': [
       '9:00 AM NY Candle Range marked (High & Low)',
       'Liquidity Sweep of 9:00 AM High/Low confirmed',
